@@ -3,6 +3,12 @@
 	"type": "typo3-cms-extension",
 	"description": "Allows for deployable and re-usable permission sets for backend users",
 	"keywords": ["typo3", "permissions", "acl", "deployment"],
+	"homepage": "https://b13.com/typo3-extensions/permission-sets?utm_source=packagist&utm_medium=referral&utm_campaign=permission-sets",
+	"support": {
+		"docs": "https://b13.com/typo3-extensions/permission-sets/documentation?utm_source=packagist&utm_medium=referral&utm_campaign=permission-sets",
+		"issues": "https://github.com/b13/permission-sets/issues",
+		"source": "https://github.com/b13/permission-sets"
+	},
 	"license": "GPL-2.0-or-later",
 	"require": {
 		"typo3/cms-core": "^12.4 || ^13.4 || ^14.3"
