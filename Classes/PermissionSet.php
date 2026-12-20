@@ -27,9 +27,34 @@ class PermissionSet
         return $obj;
     }
 
+    /**
+     * Options can be written as a list or as a single (comma-separated) string,
+     * e.g. ['read', 'write'], "read,write" or "*". This always returns a list.
+     */
+    public static function normalizeList(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        } elseif (is_int($value)) {
+            $value = [$value];
+        } elseif (!is_array($value)) {
+            return [];
+        }
+        $list = [];
+        foreach ($value as $item) {
+            if (is_string($item)) {
+                $item = trim($item);
+            }
+            if ((is_string($item) && $item !== '') || is_int($item)) {
+                $list[] = (string)$item;
+            }
+        }
+        return $list;
+    }
+
     public function getAllowedModules(): ?array
     {
-        if (isset($this->instructions['modules'])) {
+        if (isset($this->instructions['modules']) && is_array($this->instructions['modules'])) {
             return $this->instructions['modules'];
         }
         return null;
@@ -37,31 +62,27 @@ class PermissionSet
 
     public function getAllowedSitesAndPages(): ?array
     {
-        if (isset($this->instructions['sites'])) {
-            return $this->instructions['sites'];
-        }
-        return null;
+        return $this->getList('sites');
     }
 
     public function getAllowedFilePermissions(): ?array
     {
-        if (isset($this->instructions['files'])) {
-            return $this->instructions['files'];
-        }
-        return null;
+        return $this->getList('files');
     }
 
     public function getAllowedResources(string $permission): ?array
     {
-        if (!isset($this->instructions['resources'])) {
+        $resources = $this->getResourcesConfiguration();
+        if ($resources === null) {
             return null;
         }
         $tables = [];
-        foreach ($this->instructions['resources'] as $tableName => $details) {
-            if (!isset($details['permissions'])) {
+        foreach ($resources as $tableName => $details) {
+            if (!is_array($details) || !isset($details['permissions'])) {
                 continue;
             }
-            if ($details['permissions'] === '*' || in_array($permission, $details['permissions'], true)) {
+            $permissions = self::normalizeList($details['permissions']);
+            if (in_array('*', $permissions, true) || in_array($permission, $permissions, true)) {
                 $tables[] = $tableName;
             }
         }
@@ -70,7 +91,7 @@ class PermissionSet
 
     public function getResourcesConfiguration(): ?array
     {
-        if (!isset($this->instructions['resources'])) {
+        if (!isset($this->instructions['resources']) || !is_array($this->instructions['resources'])) {
             return null;
         }
         return $this->instructions['resources'];
@@ -78,37 +99,49 @@ class PermissionSet
 
     public function getConfigurationForResource(string $tableName): ?array
     {
-        if (!isset($this->instructions['resources'])) {
-            return null;
-        }
-        if (!isset($this->instructions['resources'][$tableName])) {
-            return null;
-        }
-        return $this->instructions['resources'][$tableName];
+        $configuration = $this->getResourcesConfiguration()[$tableName] ?? null;
+        return is_array($configuration) ? $configuration : null;
     }
 
     public function getSettings(): ?array
     {
-        return $this->instructions['settings'] ?? null;
+        $settings = $this->instructions['settings'] ?? null;
+        return is_array($settings) ? $settings : null;
     }
 
     public function getAllowedWidgets(): ?array
     {
-        return $this->instructions['widgets'] ?? null;
+        return $this->getList('widgets');
     }
 
     public function getAllowedMfaProviders(): ?array
     {
-        return $this->instructions['mfa_providers'] ?? null;
+        return $this->getList('mfa_providers');
     }
 
     public function getAllowedLanguages(): ?array
     {
-        return $this->instructions['languages'] ?? null;
+        return $this->getList('languages');
     }
 
     public function getCustomOptions(): ?array
     {
-        return $this->instructions['custom_options'] ?? null;
+        $customOptions = $this->instructions['custom_options'] ?? null;
+        if (!is_array($customOptions)) {
+            return null;
+        }
+        $normalized = [];
+        foreach ($customOptions as $group => $options) {
+            $normalized[$group] = self::normalizeList($options);
+        }
+        return $normalized;
+    }
+
+    private function getList(string $key): ?array
+    {
+        if (!isset($this->instructions[$key])) {
+            return null;
+        }
+        return self::normalizeList($this->instructions[$key]);
     }
 }

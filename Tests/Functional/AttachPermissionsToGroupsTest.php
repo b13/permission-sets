@@ -288,4 +288,38 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $modGroup = $event->getGroups()[0];
         self::assertStringContainsString('deepltranslate:translateAllowed', $modGroup['custom_options']);
     }
+
+    #[Test]
+    public function optionsWrittenAsStrings(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/options-as-strings';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        $modGroup = $event->getGroups()[0];
+        self::assertStringContainsString('web_layout', $modGroup['groupMods']);
+        self::assertStringContainsString('web_list', $modGroup['groupMods']);
+        self::assertStringContainsString('sysLogErrors', $modGroup['availableWidgets']);
+        self::assertStringContainsString('totp', $modGroup['mfa_providers']);
+        self::assertStringContainsString('1', $modGroup['allowed_languages']);
+        self::assertStringContainsString('readFile', $modGroup['file_permissions']);
+        self::assertStringContainsString('deepltranslate:translateAllowed', $modGroup['custom_options']);
+        self::assertStringContainsString('pages', $modGroup['tables_select']);
+        self::assertStringNotContainsString('pages', $modGroup['tables_modify']);
+        self::assertStringContainsString('pages:title', $modGroup['non_exclude_fields']);
+        self::assertStringContainsString('254', $modGroup['pagetypes_select']);
+    }
+
+    #[Test]
+    public function settingsAreAddedLineByLine(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/clear-all-cache-settings';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        $modGroup = $event->getGroups()[0];
+        self::assertSame("\noptions.clearCache.all = 1", $modGroup['TSconfig']);
+    }
 }

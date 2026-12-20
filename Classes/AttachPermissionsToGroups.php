@@ -69,8 +69,10 @@ final class AttachPermissionsToGroups
 
         // Attach widgets
         if ($permissionSet->getAllowedWidgets()) {
-            $additionalWidgets = $permissionSet->getAllowedWidgets();
-            $group['availableWidgets'] .= ',' . implode(',', $this->expandWidgetInstruction($additionalWidgets));
+            $additionalWidgets = $this->expandWidgetInstruction($permissionSet->getAllowedWidgets());
+            if ($additionalWidgets !== []) {
+                $group['availableWidgets'] = ($group['availableWidgets'] ?? '') . ',' . implode(',', $additionalWidgets);
+            }
         }
 
         // Attach MFA providers
@@ -118,27 +120,27 @@ final class AttachPermissionsToGroups
 
         $pageTypeLimitation = $permissionSet->getConfigurationForResource('pages');
         if (isset($pageTypeLimitation['types'])) {
-            if ($pageTypeLimitation['types'] === '*' || $pageTypeLimitation['types'] === ['*']) {
+            $allowedPageTypes = PermissionSet::normalizeList($pageTypeLimitation['types']);
+            if ($allowedPageTypes === ['*']) {
                 $allowedPageTypes = array_keys($GLOBALS['TCA']['pages']['types']);
-            } else {
-                $allowedPageTypes = $pageTypeLimitation['types'];
             }
             $group['pagetypes_select'] .= ',' . implode(',', $allowedPageTypes);
         }
 
         $fieldNames = [];
         foreach ($permissionSet->getResourcesConfiguration() ?? [] as $tableName => $configurationForResource) {
-            if (!isset($configurationForResource['fields'])) {
+            if (!is_array($configurationForResource) || !isset($configurationForResource['fields'])) {
                 continue;
             }
-            if ($configurationForResource['fields'] === '*' || $configurationForResource['fields'] === ['*']) {
+            $fields = PermissionSet::normalizeList($configurationForResource['fields']);
+            if ($fields === ['*']) {
                 foreach ($GLOBALS['TCA'][$tableName]['columns'] ?? [] as $fieldName => $fieldConfiguration) {
                     if ($fieldConfiguration['exclude'] ?? false) {
                         $fieldNames[] = $tableName . ':' . $fieldName;
                     }
                 }
             } else {
-                foreach ($configurationForResource['fields'] as $fieldName) {
+                foreach ($fields as $fieldName) {
                     $fieldNames[] = $tableName . ':' . $fieldName;
                 }
             }
@@ -149,10 +151,9 @@ final class AttachPermissionsToGroups
         $contentTypeLimitation = $permissionSet->getConfigurationForResource('tt_content');
         if (isset($contentTypeLimitation['types'])) {
             $finishedData = [];
-            if ($contentTypeLimitation['types'] === '*' || $contentTypeLimitation['types'] === ['*']) {
+            $allowedContentTypes = PermissionSet::normalizeList($contentTypeLimitation['types']);
+            if ($allowedContentTypes === ['*']) {
                 $allowedContentTypes = array_keys($GLOBALS['TCA']['tt_content']['types']);
-            } else {
-                $allowedContentTypes = $contentTypeLimitation['types'];
             }
             foreach ($allowedContentTypes as $allowedContentType) {
                 // needs to be like tt_content:CType:db_content_keyvisual
@@ -171,7 +172,7 @@ final class AttachPermissionsToGroups
             $settings = $this->typoScriptService->convertPlainArrayToTypoScriptArray($settings);
             $settings = ArrayUtility::flatten($settings, '', true);
             foreach ($settings as $key => $value) {
-                $group['TSconfig'] .= "\n\r" . $key . ' = ' . $value;
+                $group['TSconfig'] .= "\n" . $key . ' = ' . $value;
             }
         }
         return $group;
@@ -196,9 +197,17 @@ final class AttachPermissionsToGroups
     {
         $finalModules = [];
         foreach ($allowedModules as $moduleName => $allowedModule) {
-            if ($allowedModule === '*' || $allowedModule === ['*']) {
+            if ($allowedModule === '*') {
+                $allowedModule = ['*'];
+            } elseif (is_string($allowedModule)) {
+                $allowedModule = PermissionSet::normalizeList($allowedModule);
+            }
+            if ($allowedModule === ['*']) {
+                if (!$this->moduleProvider->isModuleRegistered((string)$moduleName)) {
+                    continue;
+                }
                 // Fetch all submodules of a module
-                $subModuleList = $this->moduleProvider->getModule($moduleName)->getSubmodules();
+                $subModuleList = $this->moduleProvider->getModule((string)$moduleName)->getSubmodules();
                 foreach ($subModuleList as $subModuleName) {
                     $finalModules[] = $subModuleName->getIdentifier();
                 }
