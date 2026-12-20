@@ -14,6 +14,8 @@ namespace B13\PermissionSets\Discovery;
 
 use B13\PermissionSets\PermissionSet;
 use B13\PermissionSets\PermissionSetRegistry;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Finder\Finder;
 use TYPO3\CMS\Core\Configuration\Loader\YamlFileLoader;
 use TYPO3\CMS\Core\Core\Environment;
@@ -21,9 +23,14 @@ use TYPO3\CMS\Core\Package\PackageManager;
 
 /**
  * Finds all permission set files, creates DTOs out of it and adds them to the registry.
+ *
+ * Files that cannot be parsed or have no label are skipped and logged,
+ * so a broken file does not break the backend.
  */
-final class PermissionSetLocator
+final class PermissionSetLocator implements LoggerAwareInterface
 {
+    use LoggerAwareTrait;
+
     private PackageManager $packageManager;
     private YamlFileLoader $yamlFileLoader;
 
@@ -36,24 +43,40 @@ final class PermissionSetLocator
     public function locate(PermissionSetRegistry $registry)
     {
         foreach ($this->packageManager->getActivePackages() as $package) {
-            if (!file_exists($package->getPackagePath() . 'Configuration/PermissionSets')) {
-                continue;
-            }
-            $finder = Finder::create()->files()->sortByName()->depth(0)->name('*.yaml')->in($package->getPackagePath() . 'Configuration/PermissionSets');
-            foreach ($finder as $file) {
-                $instruction = $this->yamlFileLoader->load((string)$file);
-                $permissionSet = PermissionSet::createFromInstruction($instruction['label'], $instruction);
-                $registry->add($package->getValueFromComposerManifest('name') . '/' . $file->getBasename('.yaml'), $permissionSet);
-            }
+            $this->addFromDirectory(
+                $registry,
+                $package->getPackagePath() . 'Configuration/PermissionSets',
+                $package->getValueFromComposerManifest('name') . '/'
+            );
         }
         // check for local information in config/permission-sets/*
-        if (file_exists(Environment::getConfigPath() . '/permission-sets')) {
-            $finder = Finder::create()->files()->sortByName()->depth(0)->name('*.yaml')->in(Environment::getConfigPath() . '/permission-sets');
-            foreach ($finder as $file) {
+        $this->addFromDirectory($registry, Environment::getConfigPath() . '/permission-sets', '');
+    }
+
+    private function addFromDirectory(PermissionSetRegistry $registry, string $path, string $identifierPrefix): void
+    {
+        if (!file_exists($path)) {
+            return;
+        }
+        $finder = Finder::create()->files()->sortByName()->depth(0)->name('*.yaml')->in($path);
+        foreach ($finder as $file) {
+            try {
                 $instruction = $this->yamlFileLoader->load((string)$file);
-                $permissionSet = PermissionSet::createFromInstruction($instruction['label'], $instruction);
-                $registry->add($file->getBasename('.yaml'), $permissionSet);
+            } catch (\Throwable $e) {
+                $this->logger?->error('Permission set file {file} could not be loaded: {message}', [
+                    'file' => (string)$file,
+                    'message' => $e->getMessage(),
+                ]);
+                continue;
             }
+            if (!is_string($instruction['label'] ?? null) || trim($instruction['label']) === '') {
+                $this->logger?->error('Permission set file {file} has no label and is skipped.', [
+                    'file' => (string)$file,
+                ]);
+                continue;
+            }
+            $permissionSet = PermissionSet::createFromInstruction($instruction['label'], $instruction);
+            $registry->add($identifierPrefix . $file->getBasename('.yaml'), $permissionSet);
         }
     }
 }
