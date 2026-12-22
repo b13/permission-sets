@@ -54,6 +54,10 @@ resources:
 | `types` (only `pages`) | `"*"` or a list of page types (doktypes) | Page types |
 | `types` (only `tt_content`) | `"*"` or a list of `CType` values | Explicitly allow field values |
 
+`"*"` is resolved from the current TCA each time TYPO3 loads the groups of a
+user. A new content type or field is allowed without changing the group or the
+set. This fits sites where backend layouts decide which content types go where.
+
 ## Languages
 
 ```yaml
