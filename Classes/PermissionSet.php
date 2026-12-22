@@ -121,7 +121,15 @@ class PermissionSet
 
     public function getAllowedLanguages(): ?array
     {
-        return $this->getList('languages');
+        if (!isset($this->instructions['languages'])) {
+            return null;
+        }
+        $languages = $this->getList('languages');
+        // A value that is no list and no string must not lift the language limit
+        if ($languages === [] && $this->instructions['languages'] !== []) {
+            return [get_debug_type($this->instructions['languages'])];
+        }
+        return $languages;
     }
 
     public function getCustomOptions(): ?array

@@ -322,4 +322,37 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $modGroup = $event->getGroups()[0];
         self::assertSame("\noptions.clearCache.all = 1", $modGroup['TSconfig']);
     }
+
+    #[Test]
+    public function unknownLocaleDoesNotAllowAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-unknown';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame(',-1', $event->getGroups()[0]['allowed_languages']);
+    }
+
+    #[Test]
+    public function languageIdDoesNotAllowAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-as-id';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame(',-1', $event->getGroups()[0]['allowed_languages']);
+    }
+
+    #[Test]
+    public function wildcardAllowsAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-all';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame('', $event->getGroups()[0]['allowed_languages']);
+    }
 }

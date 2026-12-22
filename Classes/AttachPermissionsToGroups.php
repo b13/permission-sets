@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace B13\PermissionSets;
 
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Core\Authentication\Event\AfterGroupsResolvedEvent;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
@@ -35,7 +36,8 @@ final class AttachPermissionsToGroups
         private ModuleProvider $moduleProvider,
         private TypoScriptService $typoScriptService,
         private MfaProviderRegistry $mfaProviderRegistry,
-        private PackageManager $packageManager
+        private PackageManager $packageManager,
+        private LoggerInterface $logger
     ) {}
 
     public function __invoke(AfterGroupsResolvedEvent $event)
@@ -163,8 +165,18 @@ final class AttachPermissionsToGroups
             $group['explicit_allowdeny'] .= ',' . implode(',', $finishedData);
         }
         $languages = $permissionSet->getAllowedLanguages();
-        if ($languages) {
-            $group['allowed_languages'] .= ',' . implode(',', $this->expandLanguageInstruction($languages));
+        if ($languages && $languages !== ['*']) {
+            $languageIds = $this->expandLanguageInstruction($languages);
+            if ($languageIds === []) {
+                // An empty list means "all languages" in TYPO3. -1 (records for all
+                // languages) is always allowed, so it keeps the limit without adding one.
+                $languageIds = [-1];
+                $this->logger->warning('No site language matches the locales {locales} of permission set "{label}".', [
+                    'locales' => implode(', ', $languages),
+                    'label' => $permissionSet->label,
+                ]);
+            }
+            $group['allowed_languages'] .= ',' . implode(',', $languageIds);
         }
         // @todo: add userTsConfig
         $settings = $permissionSet->getSettings();
