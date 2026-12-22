@@ -1,9 +1,12 @@
 # Permission Set Options
 
-Every set needs a `label`. Options that take a list expect a YAML list, also
-for a single value. Wildcards: `modules`, `fields`, and `types` accept `"*"` or
-`['*']`, `widgets` and `mfa_providers` accept `['*']`. `files`, `languages`, and
-`sites` have no wildcard.
+Every set needs a `label`. Options that take a list accept a YAML list or a
+quoted, comma-separated string: `['read', 'write']` is the same as
+`"read,write"`.
+
+`"*"` and `['*']` stand for everything in `modules` (per main module),
+`permissions`, `fields`, `types`, `languages`, `widgets`, and `mfa_providers`.
+`files`, `sites`, and `custom_options` have no wildcard.
 
 ## Module Access
 
@@ -57,6 +60,8 @@ resources:
 `"*"` is resolved from the current TCA each time TYPO3 loads the groups of a
 user. A new content type or field is allowed without changing the group or the
 set. This fits sites where backend layouts decide which content types go where.
+It also includes content types such as `html` and everything that extensions add
+later. List the types if editors must not use them.
 
 ## Languages
 
@@ -66,13 +71,19 @@ languages: ["de-DE", "en-GB"]
 ```
 
 The locales are matched against the languages of all sites, so one entry
-covers the language in every site that uses this locale. Write them exactly as
-in the site configuration, with a hyphen (`de-DE`).
+covers the language in every site that uses this locale. Write them with a
+hyphen and without the character set: `de_DE.UTF-8` in the site configuration is
+`de-DE` here.
+
+A group without `languages` can edit all languages, same as in TYPO3 itself, and
+so can a group with `languages: "*"`. If no site uses any of the locales, the
+set allows no language, and TYPO3 writes a warning to the log. Language IDs are
+not supported.
 
 ## Dashboard Widgets
 
 ```yaml
-widgets: ['*']
+widgets: "*"
 ```
 
 ```yaml
@@ -86,7 +97,7 @@ Widgets are only added if EXT:dashboard is installed.
 ## MFA Providers
 
 ```yaml
-mfa_providers: ['*']
+mfa_providers: "*"
 ```
 
 ```yaml
@@ -141,9 +152,9 @@ Conditions and imports are not supported.
 ```yaml
 settings:
     options:
-        createFoldersInEB: true
-    TCEMAIN:
-        clearCache: all
+        clearCache:
+            all: true
+            pages: true
 ```
 
 ## Custom Options

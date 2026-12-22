@@ -18,8 +18,7 @@ composer req b13/permission-sets
 * `EXT:my-extension/Configuration/PermissionSets/*.yaml`
 
 Every file is one permission set and needs a `label`, which editors see when
-they select the set. A set without `label` or with invalid YAML currently
-breaks the backend, so check new files on a development system first:
+they select the set:
 
 ```yaml
 label: Allow editing of text/media content elements
@@ -33,6 +32,15 @@ for example `b13/permission-sets/all_web_modules`. A set in
 The extension ships two examples in `Configuration/PermissionSets/`:
 `all_web_modules.yaml` and `tt_content.media.yaml`. They are always shown in the
 _Permission Sets_ field.
+
+## Files That Cannot Be Loaded
+
+If a file has no `label` or contains invalid YAML, TYPO3 writes an error to the
+log, and the _Permission Sets_ field shows the set as "Cannot be loaded". Users
+of groups with this set get no group permissions at all until the file is fixed:
+the set could also contain limits, such as languages or User TSconfig, and
+without them users would have more access than intended. Administrators and
+users of other groups are not affected.
 
 ## Permission Sets in Backend Usergroups
 
