@@ -209,9 +209,11 @@ final class AttachPermissionsToGroups
     {
         $finalModules = [];
         foreach ($allowedModules as $moduleName => $allowedModule) {
-            if ($allowedModule === '*') {
-                $allowedModule = ['*'];
-            } elseif (is_string($allowedModule)) {
+            if (is_string($allowedModule)) {
+                // YAML reads yes, no, on, and off as strings
+                $allowedModule = filter_var($allowedModule, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $allowedModule;
+            }
+            if (is_string($allowedModule) || is_array($allowedModule)) {
                 $allowedModule = PermissionSet::normalizeList($allowedModule);
             }
             if ($allowedModule === ['*']) {
@@ -230,7 +232,7 @@ final class AttachPermissionsToGroups
                     }
                 }
             } elseif ((bool)$allowedModule === true) {
-                if ($this->moduleProvider->isModuleRegistered($moduleName)) {
+                if ($this->moduleProvider->isModuleRegistered((string)$moduleName)) {
                     $finalModules[] = $moduleName;
                 }
             }
