@@ -36,6 +36,7 @@ class PermissionSetRegistryTest extends FunctionalTestCase
     {
         $permissionSetRegistry = GeneralUtility::makeInstance(PermissionSetRegistry::class);
         self::assertFalse($permissionSetRegistry->has('b13/permission-sets-examples/missing-label'));
+        self::assertTrue($permissionSetRegistry->isInvalid('b13/permission-sets-examples/missing-label'));
     }
 
     #[Test]
@@ -43,5 +44,6 @@ class PermissionSetRegistryTest extends FunctionalTestCase
     {
         $permissionSetRegistry = GeneralUtility::makeInstance(PermissionSetRegistry::class);
         self::assertFalse($permissionSetRegistry->has('b13/permission-sets-examples/invalid-yaml'));
+        self::assertTrue($permissionSetRegistry->isInvalid('b13/permission-sets-examples/invalid-yaml'));
     }
 }

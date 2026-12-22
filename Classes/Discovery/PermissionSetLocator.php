@@ -24,8 +24,8 @@ use TYPO3\CMS\Core\Package\PackageManager;
 /**
  * Finds all permission set files, creates DTOs out of it and adds them to the registry.
  *
- * Files that cannot be parsed or have no label are skipped and logged,
- * so a broken file does not break the backend.
+ * Files that cannot be parsed or have no label are logged and registered as
+ * invalid, so a broken file only affects the groups that use it.
  */
 final class PermissionSetLocator implements LoggerAwareInterface
 {
@@ -60,6 +60,7 @@ final class PermissionSetLocator implements LoggerAwareInterface
         }
         $finder = Finder::create()->files()->sortByName()->depth(0)->name('*.yaml')->in($path);
         foreach ($finder as $file) {
+            $identifier = $identifierPrefix . $file->getBasename('.yaml');
             try {
                 $instruction = $this->yamlFileLoader->load((string)$file);
             } catch (\Throwable $e) {
@@ -67,16 +68,18 @@ final class PermissionSetLocator implements LoggerAwareInterface
                     'file' => (string)$file,
                     'message' => $e->getMessage(),
                 ]);
+                $registry->addInvalid($identifier);
                 continue;
             }
             if (!is_string($instruction['label'] ?? null) || trim($instruction['label']) === '') {
                 $this->logger?->error('Permission set file {file} has no label and is skipped.', [
                     'file' => (string)$file,
                 ]);
+                $registry->addInvalid($identifier);
                 continue;
             }
             $permissionSet = PermissionSet::createFromInstruction($instruction['label'], $instruction);
-            $registry->add($identifierPrefix . $file->getBasename('.yaml'), $permissionSet);
+            $registry->add($identifier, $permissionSet);
         }
     }
 }
