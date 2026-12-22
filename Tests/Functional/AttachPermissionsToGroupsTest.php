@@ -366,4 +366,15 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups($event);
         self::assertSame(',web_layout', $event->getGroups()[0]['groupMods']);
     }
+
+    #[Test]
+    public function brokenSetRemovesAllGroupsOfTheUser(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/read-page-title,b13/permission-sets-examples/missing-label';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame([], $event->getGroups());
+    }
 }

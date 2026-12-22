@@ -48,6 +48,12 @@ final class AttachPermissionsToGroups
             if (!empty($group['permission_sets'])) {
                 $permissionSetIdentifiers = explode(',', $group['permission_sets']);
                 foreach ($permissionSetIdentifiers as $permissionSetIdentifier) {
+                    if ($this->registry->isInvalid($permissionSetIdentifier)) {
+                        // The set may contain limits (languages, TSconfig), so the
+                        // remaining permissions must not be used without it.
+                        $event->setGroups([]);
+                        return;
+                    }
                     if ($this->registry->has($permissionSetIdentifier)) {
                         $group = $this->expandGroupPermissionsWithPermissionSet($group, $this->registry->get($permissionSetIdentifier));
                     }
