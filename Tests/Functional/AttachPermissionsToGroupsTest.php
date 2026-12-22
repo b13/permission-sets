@@ -14,6 +14,7 @@ namespace B13\PermissionSets\Tests\Functional;
 
 use B13\PermissionSets\AttachPermissionsToGroups;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Core\Authentication\Event\AfterGroupsResolvedEvent;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
@@ -112,7 +113,9 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups($event);
         $modGroup = $event->getGroups()[0];
         self::assertStringContainsString('web_layout', $modGroup['groupMods']);
-        self::assertStringContainsString('web_list', $modGroup['groupMods']);
+        // web_list is called records in TYPO3 v14
+        $listModule = $this->get(ModuleProvider::class)->getModule('web_list')->getIdentifier();
+        self::assertStringContainsString($listModule, $modGroup['groupMods']);
     }
 
     #[Test]

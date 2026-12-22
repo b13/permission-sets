@@ -20,9 +20,6 @@ jobs:
           php-version: 8.3
           tools: composer:v2
 
-      - name: Start MySQL
-        run: sudo /etc/init.d/mysql start
-
       - name: Validate composer.json and composer.lock
         run: composer validate
 
@@ -35,7 +32,7 @@ jobs:
       - name: Install composer dependencies TYPO3 14
         if: matrix.TYPO3 == '14'
         run: |
-          composer install --no-progress --no-interaction
+          composer require typo3/cms-core:^14.3 --no-progress --no-interaction --dev -W
 
       - name: Install composer dependencies TYPO3 13
         if: matrix.TYPO3 == '13'
@@ -56,8 +53,5 @@ jobs:
 
       - name: Functional Tests
         run: |
-          export typo3DatabaseName="typo3";
-          export typo3DatabaseHost="127.0.0.1";
-          export typo3DatabaseUsername="root";
-          export typo3DatabasePassword="root";
+          export typo3DatabaseDriver="pdo_sqlite";
           .Build/bin/phpunit -c Build/phpunit/FunctionalTests.xml Tests/Functional
