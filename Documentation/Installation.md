@@ -35,8 +35,9 @@ _Permission Sets_ field.
 
 ## Files That Cannot Be Loaded
 
-If a file has no `label` or contains invalid YAML, TYPO3 writes an error to the
-log, and the _Permission Sets_ field shows the set as "Cannot be loaded". Users
+If a file has no `label`, contains invalid YAML, imports a file that cannot be
+loaded, or has an option with a wrong type (for example `settings` as a string),
+TYPO3 writes an error to the log, and the _Permission Sets_ field shows the set as "Cannot be loaded". Users
 of groups with this set get no group permissions at all until the file is fixed:
 the set could also contain limits, such as languages or User TSconfig, and
 without them users would have more access than intended. Administrators and

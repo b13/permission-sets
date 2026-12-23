@@ -2,7 +2,8 @@
 
 Every set needs a `label`. Options that take a list accept a YAML list or a
 quoted, comma-separated string: `['read', 'write']` is the same as
-`"read,write"`.
+`"read,write"`. Always quote a string with numbers, such as `"1,254"`, because YAML
+reads it as one number otherwise.
 
 `"*"` and `['*']` stand for everything in `modules` (per main module),
 `permissions`, `fields`, `types`, `languages`, `widgets`, and `mfa_providers`.
