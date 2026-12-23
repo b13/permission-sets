@@ -1,0 +1,9 @@
+label: Options with a wrong type
+settings: "options.saveDocNew = 0"
+languages: true
+modules:
+  web:
+    web_list: true
+resources:
+  pages:
+    types: 1,254
