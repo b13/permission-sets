@@ -26,9 +26,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 /**
  * Finds all permission set files, creates DTOs out of it and adds them to the registry.
  *
- * Files that cannot be parsed (including their imports) or have no label are
- * logged and registered as invalid, so a broken file only affects the groups
- * that use it.
+ * Files that cannot be parsed (including their imports), have no label, or
+ * have options with a wrong type are logged and registered as invalid, so a
+ * broken file only affects the groups that use it.
  */
 final class PermissionSetLocator implements LoggerAwareInterface
 {
@@ -75,6 +75,15 @@ final class PermissionSetLocator implements LoggerAwareInterface
             if (!is_string($instruction['label'] ?? null) || trim($instruction['label']) === '') {
                 $this->logger?->error('Permission set file {file} has no label and is skipped.', [
                     'file' => (string)$file,
+                ]);
+                $registry->addInvalid($identifier);
+                continue;
+            }
+            $invalidOptions = PermissionSet::findInvalidOptions($instruction);
+            if ($invalidOptions !== []) {
+                $this->logger?->error('Permission set file {file} is skipped, these options have a wrong type: {options}', [
+                    'file' => (string)$file,
+                    'options' => implode(', ', $invalidOptions),
                 ]);
                 $registry->addInvalid($identifier);
                 continue;

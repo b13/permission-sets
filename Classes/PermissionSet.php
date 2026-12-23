@@ -52,6 +52,62 @@ class PermissionSet
         return $list;
     }
 
+    /**
+     * Returns the names of all options with a value that cannot be used. Ignoring
+     * them is not safe, as options can also limit a group.
+     *
+     * @return string[]
+     */
+    public static function findInvalidOptions(array $instructions): array
+    {
+        $invalid = [];
+        foreach (['modules', 'resources', 'settings', 'custom_options'] as $option) {
+            if (!is_array($instructions[$option] ?? [])) {
+                $invalid[] = $option;
+                $instructions[$option] = [];
+            }
+        }
+        foreach (['widgets', 'mfa_providers', 'files', 'sites', 'languages'] as $option) {
+            if (!self::isList($instructions[$option] ?? [])) {
+                $invalid[] = $option;
+            }
+        }
+        foreach ($instructions['modules'] ?? [] as $module => $value) {
+            if (is_array($value) && !self::isList($value)) {
+                $invalid[] = 'modules.' . $module;
+            }
+        }
+        foreach ($instructions['custom_options'] ?? [] as $group => $value) {
+            if (!self::isList($value ?? [])) {
+                $invalid[] = 'custom_options.' . $group;
+            }
+        }
+        foreach ($instructions['resources'] ?? [] as $table => $configuration) {
+            if (!is_array($configuration ?? [])) {
+                $invalid[] = 'resources.' . $table;
+                continue;
+            }
+            foreach (['permissions', 'fields', 'types'] as $option) {
+                if (!self::isList($configuration[$option] ?? [])) {
+                    $invalid[] = 'resources.' . $table . '.' . $option;
+                }
+            }
+        }
+        return $invalid;
+    }
+
+    /**
+     * An empty list is fine, but no item may get lost in normalizeList().
+     */
+    private static function isList(mixed $value): bool
+    {
+        if ($value === []) {
+            return true;
+        }
+        $list = self::normalizeList($value);
+        return $list !== [] && (!is_array($value) || count($list) === count($value));
+    }
+
     public function getAllowedModules(): ?array
     {
         if (isset($this->instructions['modules']) && is_array($this->instructions['modules'])) {
@@ -121,15 +177,7 @@ class PermissionSet
 
     public function getAllowedLanguages(): ?array
     {
-        if (!isset($this->instructions['languages'])) {
-            return null;
-        }
-        $languages = $this->getList('languages');
-        // A value that is no list and no string must not lift the language limit
-        if ($languages === [] && $this->instructions['languages'] !== []) {
-            return [get_debug_type($this->instructions['languages'])];
-        }
-        return $languages;
+        return $this->getList('languages');
     }
 
     public function getCustomOptions(): ?array
