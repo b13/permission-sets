@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace B13\PermissionSets;
 
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Core\Authentication\Event\AfterGroupsResolvedEvent;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
@@ -35,7 +36,8 @@ final class AttachPermissionsToGroups
         private ModuleProvider $moduleProvider,
         private TypoScriptService $typoScriptService,
         private MfaProviderRegistry $mfaProviderRegistry,
-        private PackageManager $packageManager
+        private PackageManager $packageManager,
+        private LoggerInterface $logger
     ) {}
 
     public function __invoke(AfterGroupsResolvedEvent $event)
@@ -46,6 +48,12 @@ final class AttachPermissionsToGroups
             if (!empty($group['permission_sets'])) {
                 $permissionSetIdentifiers = explode(',', $group['permission_sets']);
                 foreach ($permissionSetIdentifiers as $permissionSetIdentifier) {
+                    if ($this->registry->isInvalid($permissionSetIdentifier)) {
+                        // The set may contain limits (languages, TSconfig), so the
+                        // remaining permissions must not be used without it.
+                        $event->setGroups([]);
+                        return;
+                    }
                     if ($this->registry->has($permissionSetIdentifier)) {
                         $group = $this->expandGroupPermissionsWithPermissionSet($group, $this->registry->get($permissionSetIdentifier));
                     }
@@ -69,8 +77,10 @@ final class AttachPermissionsToGroups
 
         // Attach widgets
         if ($permissionSet->getAllowedWidgets()) {
-            $additionalWidgets = $permissionSet->getAllowedWidgets();
-            $group['availableWidgets'] .= ',' . implode(',', $this->expandWidgetInstruction($additionalWidgets));
+            $additionalWidgets = $this->expandWidgetInstruction($permissionSet->getAllowedWidgets());
+            if ($additionalWidgets !== []) {
+                $group['availableWidgets'] = ($group['availableWidgets'] ?? '') . ',' . implode(',', $additionalWidgets);
+            }
         }
 
         // Attach MFA providers
@@ -118,27 +128,27 @@ final class AttachPermissionsToGroups
 
         $pageTypeLimitation = $permissionSet->getConfigurationForResource('pages');
         if (isset($pageTypeLimitation['types'])) {
-            if ($pageTypeLimitation['types'] === '*' || $pageTypeLimitation['types'] === ['*']) {
+            $allowedPageTypes = PermissionSet::normalizeList($pageTypeLimitation['types']);
+            if ($allowedPageTypes === ['*']) {
                 $allowedPageTypes = array_keys($GLOBALS['TCA']['pages']['types']);
-            } else {
-                $allowedPageTypes = $pageTypeLimitation['types'];
             }
             $group['pagetypes_select'] .= ',' . implode(',', $allowedPageTypes);
         }
 
         $fieldNames = [];
         foreach ($permissionSet->getResourcesConfiguration() ?? [] as $tableName => $configurationForResource) {
-            if (!isset($configurationForResource['fields'])) {
+            if (!is_array($configurationForResource) || !isset($configurationForResource['fields'])) {
                 continue;
             }
-            if ($configurationForResource['fields'] === '*' || $configurationForResource['fields'] === ['*']) {
+            $fields = PermissionSet::normalizeList($configurationForResource['fields']);
+            if ($fields === ['*']) {
                 foreach ($GLOBALS['TCA'][$tableName]['columns'] ?? [] as $fieldName => $fieldConfiguration) {
                     if ($fieldConfiguration['exclude'] ?? false) {
                         $fieldNames[] = $tableName . ':' . $fieldName;
                     }
                 }
             } else {
-                foreach ($configurationForResource['fields'] as $fieldName) {
+                foreach ($fields as $fieldName) {
                     $fieldNames[] = $tableName . ':' . $fieldName;
                 }
             }
@@ -149,10 +159,9 @@ final class AttachPermissionsToGroups
         $contentTypeLimitation = $permissionSet->getConfigurationForResource('tt_content');
         if (isset($contentTypeLimitation['types'])) {
             $finishedData = [];
-            if ($contentTypeLimitation['types'] === '*' || $contentTypeLimitation['types'] === ['*']) {
+            $allowedContentTypes = PermissionSet::normalizeList($contentTypeLimitation['types']);
+            if ($allowedContentTypes === ['*']) {
                 $allowedContentTypes = array_keys($GLOBALS['TCA']['tt_content']['types']);
-            } else {
-                $allowedContentTypes = $contentTypeLimitation['types'];
             }
             foreach ($allowedContentTypes as $allowedContentType) {
                 // needs to be like tt_content:CType:db_content_keyvisual
@@ -162,8 +171,18 @@ final class AttachPermissionsToGroups
             $group['explicit_allowdeny'] .= ',' . implode(',', $finishedData);
         }
         $languages = $permissionSet->getAllowedLanguages();
-        if ($languages) {
-            $group['allowed_languages'] .= ',' . implode(',', $this->expandLanguageInstruction($languages));
+        if ($languages && $languages !== ['*']) {
+            $languageIds = $this->expandLanguageInstruction($languages);
+            if ($languageIds === []) {
+                // An empty list means "all languages" in TYPO3. -1 (records for all
+                // languages) is always allowed, so it keeps the limit without adding one.
+                $languageIds = [-1];
+                $this->logger->warning('No site language matches the locales {locales} of permission set "{label}".', [
+                    'locales' => implode(', ', $languages),
+                    'label' => $permissionSet->label,
+                ]);
+            }
+            $group['allowed_languages'] .= ',' . implode(',', $languageIds);
         }
         // @todo: add userTsConfig
         $settings = $permissionSet->getSettings();
@@ -171,7 +190,7 @@ final class AttachPermissionsToGroups
             $settings = $this->typoScriptService->convertPlainArrayToTypoScriptArray($settings);
             $settings = ArrayUtility::flatten($settings, '', true);
             foreach ($settings as $key => $value) {
-                $group['TSconfig'] .= "\n\r" . $key . ' = ' . $value;
+                $group['TSconfig'] .= "\n" . $key . ' = ' . $value;
             }
         }
         return $group;
@@ -196,9 +215,19 @@ final class AttachPermissionsToGroups
     {
         $finalModules = [];
         foreach ($allowedModules as $moduleName => $allowedModule) {
-            if ($allowedModule === '*' || $allowedModule === ['*']) {
+            if (is_string($allowedModule)) {
+                // YAML reads yes, no, on, and off as strings
+                $allowedModule = filter_var($allowedModule, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $allowedModule;
+            }
+            if (is_string($allowedModule) || is_array($allowedModule)) {
+                $allowedModule = PermissionSet::normalizeList($allowedModule);
+            }
+            if ($allowedModule === ['*']) {
+                if (!$this->moduleProvider->isModuleRegistered((string)$moduleName)) {
+                    continue;
+                }
                 // Fetch all submodules of a module
-                $subModuleList = $this->moduleProvider->getModule($moduleName)->getSubmodules();
+                $subModuleList = $this->moduleProvider->getModule((string)$moduleName)->getSubmodules();
                 foreach ($subModuleList as $subModuleName) {
                     $finalModules[] = $subModuleName->getIdentifier();
                 }
@@ -209,7 +238,7 @@ final class AttachPermissionsToGroups
                     }
                 }
             } elseif ((bool)$allowedModule === true) {
-                if ($this->moduleProvider->isModuleRegistered($moduleName)) {
+                if ($this->moduleProvider->isModuleRegistered((string)$moduleName)) {
                     $finalModules[] = $moduleName;
                 }
             }

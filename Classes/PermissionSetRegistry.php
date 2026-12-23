@@ -17,6 +17,7 @@ use B13\PermissionSets\Discovery\PermissionSetLocator;
 class PermissionSetRegistry
 {
     private array $permissionSets = [];
+    private array $invalidIdentifiers = [];
 
     public function __construct(PermissionSetLocator $locator)
     {
@@ -27,6 +28,27 @@ class PermissionSetRegistry
     public function add(string $identifier, PermissionSet $permissionSet): void
     {
         $this->permissionSets[$identifier] = $permissionSet;
+    }
+
+    public function addInvalid(string $identifier): void
+    {
+        $this->invalidIdentifiers[$identifier] = $identifier;
+    }
+
+    /**
+     * The file of this permission set exists, but it cannot be loaded.
+     */
+    public function isInvalid(string $identifier): bool
+    {
+        return isset($this->invalidIdentifiers[$identifier]);
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getInvalidIdentifiers(): array
+    {
+        return array_values($this->invalidIdentifiers);
     }
 
     public function has(string $identifier): bool

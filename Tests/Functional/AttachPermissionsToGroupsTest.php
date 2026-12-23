@@ -14,6 +14,7 @@ namespace B13\PermissionSets\Tests\Functional;
 
 use B13\PermissionSets\AttachPermissionsToGroups;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Core\Authentication\Event\AfterGroupsResolvedEvent;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
@@ -112,7 +113,9 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups($event);
         $modGroup = $event->getGroups()[0];
         self::assertStringContainsString('web_layout', $modGroup['groupMods']);
-        self::assertStringContainsString('web_list', $modGroup['groupMods']);
+        // web_list is called records in TYPO3 v14
+        $listModule = $this->get(ModuleProvider::class)->getModule('web_list')->getIdentifier();
+        self::assertStringContainsString($listModule, $modGroup['groupMods']);
     }
 
     #[Test]
@@ -150,7 +153,7 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
         $attachPermissionsToGroups($event);
         $modGroup = $event->getGroups()[0];
-        self::assertStringContainsString('1', $modGroup['allowed_languages']);
+        self::assertSame(',1', $modGroup['allowed_languages']);
     }
 
     #[Test]
@@ -287,5 +290,94 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups($event);
         $modGroup = $event->getGroups()[0];
         self::assertStringContainsString('deepltranslate:translateAllowed', $modGroup['custom_options']);
+    }
+
+    #[Test]
+    public function optionsWrittenAsStrings(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/options-as-strings';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        $modGroup = $event->getGroups()[0];
+        self::assertStringContainsString('web_layout', $modGroup['groupMods']);
+        self::assertStringContainsString('web_list', $modGroup['groupMods']);
+        self::assertStringContainsString('sysLogErrors', $modGroup['availableWidgets']);
+        self::assertStringContainsString('totp', $modGroup['mfa_providers']);
+        self::assertSame(',1', $modGroup['allowed_languages']);
+        self::assertStringContainsString('readFile', $modGroup['file_permissions']);
+        self::assertStringContainsString('deepltranslate:translateAllowed', $modGroup['custom_options']);
+        self::assertStringContainsString('pages', $modGroup['tables_select']);
+        self::assertStringNotContainsString('pages', $modGroup['tables_modify']);
+        self::assertStringContainsString('pages:title', $modGroup['non_exclude_fields']);
+        self::assertStringContainsString('254', $modGroup['pagetypes_select']);
+    }
+
+    #[Test]
+    public function settingsAreAddedLineByLine(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/clear-all-cache-settings';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        $modGroup = $event->getGroups()[0];
+        self::assertSame("\noptions.clearCache.all = 1", $modGroup['TSconfig']);
+    }
+
+    #[Test]
+    public function unknownLocaleDoesNotAllowAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-unknown';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame(',-1', $event->getGroups()[0]['allowed_languages']);
+    }
+
+    #[Test]
+    public function languageIdDoesNotAllowAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-as-id';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame(',-1', $event->getGroups()[0]['allowed_languages']);
+    }
+
+    #[Test]
+    public function wildcardAllowsAllLanguages(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/language-all';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame('', $event->getGroups()[0]['allowed_languages']);
+    }
+
+    #[Test]
+    public function modulesWrittenAsWords(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/modules-as-words';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame(',web_layout', $event->getGroups()[0]['groupMods']);
+    }
+
+    #[Test]
+    public function brokenSetRemovesAllGroupsOfTheUser(): void
+    {
+        $group = $this->emptyGroup;
+        $group['permission_sets'] = 'b13/permission-sets-examples/read-page-title,b13/permission-sets-examples/missing-label';
+        $event = new AfterGroupsResolvedEvent('be_groups', [$group], [1], []);
+        $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
+        $attachPermissionsToGroups($event);
+        self::assertSame([], $event->getGroups());
     }
 }
