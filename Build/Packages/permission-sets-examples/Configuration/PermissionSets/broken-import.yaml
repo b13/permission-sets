@@ -1,0 +1,5 @@
+imports:
+  - { resource: "does-not-exist.yaml" }
+label: Import that does not exist
+modules:
+  web_layout: true

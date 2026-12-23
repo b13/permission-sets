@@ -14,30 +14,31 @@ namespace B13\PermissionSets\Discovery;
 
 use B13\PermissionSets\PermissionSet;
 use B13\PermissionSets\PermissionSetRegistry;
+use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Finder\Finder;
 use TYPO3\CMS\Core\Configuration\Loader\YamlFileLoader;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Package\PackageManager;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Finds all permission set files, creates DTOs out of it and adds them to the registry.
  *
- * Files that cannot be parsed or have no label are logged and registered as
- * invalid, so a broken file only affects the groups that use it.
+ * Files that cannot be parsed (including their imports) or have no label are
+ * logged and registered as invalid, so a broken file only affects the groups
+ * that use it.
  */
 final class PermissionSetLocator implements LoggerAwareInterface
 {
     use LoggerAwareTrait;
 
     private PackageManager $packageManager;
-    private YamlFileLoader $yamlFileLoader;
 
-    public function __construct(PackageManager $packageManager, YamlFileLoader $yamlFileLoader)
+    public function __construct(PackageManager $packageManager)
     {
         $this->packageManager = $packageManager;
-        $this->yamlFileLoader = $yamlFileLoader;
     }
 
     public function locate(PermissionSetRegistry $registry)
@@ -62,7 +63,7 @@ final class PermissionSetLocator implements LoggerAwareInterface
         foreach ($finder as $file) {
             $identifier = $identifierPrefix . $file->getBasename('.yaml');
             try {
-                $instruction = $this->yamlFileLoader->load((string)$file);
+                $instruction = $this->loadFile((string)$file);
             } catch (\Throwable $e) {
                 $this->logger?->error('Permission set file {file} could not be loaded: {message}', [
                     'file' => (string)$file,
@@ -81,5 +82,31 @@ final class PermissionSetLocator implements LoggerAwareInterface
             $permissionSet = PermissionSet::createFromInstruction($instruction['label'], $instruction);
             $registry->add($identifier, $permissionSet);
         }
+    }
+
+    /**
+     * YamlFileLoader only logs imports that fail, so the logger collects these
+     * errors. RETHROW_IMPORT_EXCEPTIONS does the same, but only in TYPO3 v14.
+     */
+    private function loadFile(string $fileName): array
+    {
+        $collector = new class () extends AbstractLogger {
+            public array $errors = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->errors[] = (string)$message;
+            }
+        };
+        $loader = GeneralUtility::makeInstance(YamlFileLoader::class, $collector);
+        if ($loader instanceof LoggerAwareInterface) {
+            // TYPO3 v12
+            $loader->setLogger($collector);
+        }
+        $instruction = $loader->load($fileName);
+        if ($collector->errors !== []) {
+            throw new \RuntimeException(implode(' ', $collector->errors), 1798008127);
+        }
+        return $instruction;
     }
 }

@@ -46,4 +46,12 @@ class PermissionSetRegistryTest extends FunctionalTestCase
         self::assertFalse($permissionSetRegistry->has('b13/permission-sets-examples/invalid-yaml'));
         self::assertTrue($permissionSetRegistry->isInvalid('b13/permission-sets-examples/invalid-yaml'));
     }
+
+    #[Test]
+    public function skipsPermissionSetsWithBrokenImport(): void
+    {
+        $permissionSetRegistry = GeneralUtility::makeInstance(PermissionSetRegistry::class);
+        self::assertFalse($permissionSetRegistry->has('b13/permission-sets-examples/broken-import'));
+        self::assertTrue($permissionSetRegistry->isInvalid('b13/permission-sets-examples/broken-import'));
+    }
 }
