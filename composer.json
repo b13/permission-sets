@@ -3,6 +3,12 @@
 	"type": "typo3-cms-extension",
 	"description": "Allows for deployable and re-usable permission sets for backend users",
 	"keywords": ["typo3", "permissions", "acl", "deployment"],
+	"homepage": "https://b13.com/typo3-extensions/permission-sets?utm_source=packagist&utm_medium=referral&utm_campaign=permission-sets",
+	"support": {
+		"docs": "https://b13.com/typo3-extensions/permission-sets/documentation?utm_source=packagist&utm_medium=referral&utm_campaign=permission-sets",
+		"issues": "https://github.com/b13/permission-sets/issues",
+		"source": "https://github.com/b13/permission-sets"
+	},
 	"license": "GPL-2.0-or-later",
 	"require": {
 		"typo3/cms-core": "^12.4 || ^13.4 || ^14.3"
@@ -10,6 +16,10 @@
 	"extra": {
 		"typo3/cms": {
 			"extension-key": "permission_sets",
+			"version": "1.1.1",
+			"Package": {
+				"providesPackages": {}
+			},
 			"cms-package-dir": "{$vendor-dir}/typo3/cms",
 			"app-dir": ".Build",
 			"web-dir": ".Build/Web"
@@ -22,7 +32,7 @@
 	},
 	"require-dev": {
 		"b13/permission-sets-examples": "1.0.0",
-		"saschaegerer/phpstan-typo3": "^1.8 || ^2.0",
+		"saschaegerer/phpstan-typo3": "^1.8 || ^2.0 || ^3.0",
 		"typo3/cms-dashboard": "^12.4 || ^13.4 || ^14.3",
 		"typo3/coding-standards": "^0.8",
 		"typo3/testing-framework": "^8.0 || ^9.0"

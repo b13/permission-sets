@@ -22,15 +22,18 @@ class AvailablePermissionSetsTest extends FunctionalTestCase
 {
     protected array $testExtensionsToLoad = [
         'permission_sets',
+        'permission_sets_examples',
     ];
 
     #[Test]
-    public function getBackendGroupSelectorHasTwoItems(): void
+    public function backendGroupSelectorKeepsValidAndBrokenSets(): void
     {
         $tcaSelectItms = $this->getMockBuilder(TcaSelectItems::class)->disableOriginalConstructor()->getMock();
         $availablePermissionSets = GeneralUtility::makeInstance(AvailablePermissionSets::class);
         $params = ['items' => []];
         $availablePermissionSets->backendGroupSelector($params, $tcaSelectItms);
-        self::assertCount(2, $params['items']);
+        $labels = array_column($params['items'], 'label', 'value');
+        self::assertSame('Enable all available modules in "web"', $labels['b13/permission-sets/all_web_modules']);
+        self::assertStringContainsString('Cannot be loaded', $labels['b13/permission-sets-examples/missing-label']);
     }
 }

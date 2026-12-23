@@ -27,5 +27,12 @@ class AvailablePermissionSets
                 'value' => $identifier,
             ];
         }
+        // Keep broken sets selectable, otherwise saving the group removes them
+        foreach ($this->registry->getInvalidIdentifiers() as $identifier) {
+            $params['items'][] = [
+                'label' => '[Cannot be loaded, see log] ' . $identifier,
+                'value' => $identifier,
+            ];
+        }
     }
 }

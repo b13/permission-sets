@@ -1,0 +1,4 @@
+label: Modules enabled with yes and no
+modules:
+  web_layout: yes
+  web_list: no

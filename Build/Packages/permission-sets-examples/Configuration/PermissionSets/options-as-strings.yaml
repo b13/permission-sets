@@ -1,0 +1,15 @@
+label: Options written as strings
+modules:
+  web: web_layout,web_list
+  unknown_main_module: "*"
+widgets: "*"
+mfa_providers: "*"
+languages: de-DE
+files: readFile
+custom_options:
+  deepltranslate: translateAllowed
+resources:
+  pages:
+    permissions: read
+    fields: title
+    types: "254"
