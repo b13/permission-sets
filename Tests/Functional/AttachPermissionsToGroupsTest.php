@@ -153,7 +153,7 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         $attachPermissionsToGroups = GeneralUtility::makeInstance(AttachPermissionsToGroups::class);
         $attachPermissionsToGroups($event);
         $modGroup = $event->getGroups()[0];
-        self::assertStringContainsString('1', $modGroup['allowed_languages']);
+        self::assertSame(',1', $modGroup['allowed_languages']);
     }
 
     #[Test]
@@ -305,7 +305,7 @@ class AttachPermissionsToGroupsTest extends FunctionalTestCase
         self::assertStringContainsString('web_list', $modGroup['groupMods']);
         self::assertStringContainsString('sysLogErrors', $modGroup['availableWidgets']);
         self::assertStringContainsString('totp', $modGroup['mfa_providers']);
-        self::assertStringContainsString('1', $modGroup['allowed_languages']);
+        self::assertSame(',1', $modGroup['allowed_languages']);
         self::assertStringContainsString('readFile', $modGroup['file_permissions']);
         self::assertStringContainsString('deepltranslate:translateAllowed', $modGroup['custom_options']);
         self::assertStringContainsString('pages', $modGroup['tables_select']);
